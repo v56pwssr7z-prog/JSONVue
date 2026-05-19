@@ -6,11 +6,10 @@ const MENU_ID_COPY_PATH = "copy-path";
 const MENU_ID_COPY_VALUE = "copy-value";
 const MENU_ID_COPY_JSON_VALUE = "copy-json-value";
 const DEFAULT_OPTIONS = {
-	maxDepthLevelExpanded: 0,
+	maxDepthLevelExpanded: 3,
 	addContextMenu: true,
 	jsonPrefix: "^\\)]}',|for\\s*\\(;;\\);|while\\s*(1);"
 };
-const LEGACY_STYLESHEET_HASH = "[217,103,31,97,255,43,250,60,65,196,134,101,148,173,69,129,51,72,223,43]";
 
 if (!WORKER_API_AVAILABLE) {
 	importScripts("/js/workers/formatter.js");
@@ -76,14 +75,8 @@ async function initDefaultSettings(settings) {
 	if (optionsChanged) {
 		await setSetting("options", options);
 	}
-	if (settings.theme) {
-		const encoder = new TextEncoder();
-		const hash = JSON.stringify(Array.from(new Uint8Array(await crypto.subtle.digest("SHA-1", encoder.encode(settings.theme)))));
-		if (hash == LEGACY_STYLESHEET_HASH) {
-			await setSetting("theme", await getDefaultTheme());
-		}
-	} else {
-		await setSetting("theme", await getDefaultTheme());
+	if (!settings.theme) {
+		await setSetting("theme", "light");
 	}
 }
 
@@ -185,15 +178,11 @@ function addMenuEntry(removeAll) {
 	});
 }
 
-async function getDefaultTheme() {
-	return (await fetch("/css/jsonvue.css")).text();
-}
-
 async function getContentStylesheet() {
 	return (await Promise.all([
 		(await fetch("/css/jsonvue-error.css")).text(),
 		(await fetch("/css/jsonvue-core.css")).text(),
-		(await getSettings()).theme
+		(await fetch("/css/jsonvue.css")).text()
 	])).join("\n");
 }
 

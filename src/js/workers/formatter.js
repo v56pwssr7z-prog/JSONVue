@@ -14,6 +14,19 @@ function decorateWithSpan(value, className) {
 	return "<span class=\"" + htmlEncode(className) + "\">" + htmlEncode(value) + "</span>";
 }
 
+function isSimpleValueType(value) {
+	if (value == null) return true;
+	const vt = typeof value;
+	return vt === "string" || vt === "number" || vt === "boolean" || vt === "bigint";
+}
+
+function isSimpleArray(arr) {
+	for (let i = 0; i < arr.length; i++) {
+		if (!isSimpleValueType(arr[i])) return false;
+	}
+	return true;
+}
+
 function valueToHTML(value) {
 	const valueType = typeof value;
 	let output = "";
@@ -27,7 +40,7 @@ function valueToHTML(value) {
 		output += decorateWithSpan(value, "type-number");
 	else if (valueType == "string")
 		if (/^https?:\/\/[^\s]+$/.test(value))
-			output += decorateWithSpan("\"", "type-string") + "<a href=\"" + htmlEncode(value) + "\">" + htmlEncode(value) + "</a>" + decorateWithSpan("\"", "type-string");
+			output += decorateWithSpan("\"", "type-string") + "<a href=\"" + htmlEncode(value) + "\" target=\"_blank\" rel=\"noopener noreferrer\">" + htmlEncode(value) + "</a>" + decorateWithSpan("\"", "type-string");
 		else
 			output += decorateWithSpan("\"" + value + "\"", "type-string");
 	else if (valueType == "boolean")
@@ -37,9 +50,23 @@ function valueToHTML(value) {
 }
 
 function arrayToHTML(json) {
-	let indexValue, length, output = "<div class=\"collapser\"></div>[<span class=\"ellipsis\"></span><ul class=\"array collapsible\">", hasContents = false;
-	for (indexValue = 0, length = json.length; indexValue < length; indexValue++) {
-		hasContents = true;
+	const length = json.length;
+	if (length === 0)
+		return "[ ]";
+
+	if (isSimpleArray(json)) {
+		let output = "<div class=\"collapser\"></div>[<span class=\"ellipsis\"></span><span class=\"array-inline collapsible\">";
+		for (let i = 0; i < length; i++) {
+			output += valueToHTML(json[i]);
+			if (i < length - 1)
+				output += ", ";
+		}
+		output += "</span>]";
+		return output;
+	}
+
+	let output = "<div class=\"collapser\"></div>[<span class=\"ellipsis\"></span><ul class=\"array collapsible\">";
+	for (let indexValue = 0; indexValue < length; indexValue++) {
 		output += "<li><div class=\"hoverable\">";
 		output += valueToHTML(json[indexValue]);
 		if (indexValue < length - 1)
@@ -47,8 +74,6 @@ function arrayToHTML(json) {
 		output += "</div></li>";
 	}
 	output += "</ul>]";
-	if (!hasContents)
-		output = "[ ]";
 	return output;
 }
 
@@ -74,7 +99,7 @@ function jsonToHTML(json, functionName) {
 	let output = "";
 	if (functionName)
 		output += "<div class=\"callback-function\">" + htmlEncode(functionName) + "(</div>";
-	output += "<div id=\"json\">";
+	output += "<div id=\"htmljson\">";
 	output += valueToHTML(json);
 	output += "</div>";
 	if (functionName)

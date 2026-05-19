@@ -830,7 +830,7 @@ const jsonStringify = (function () {
 
 const parseJson = json_parse();
 
-let collapserElements, statusElement, jsonObject, copiedSelector, jsonSelector, jsonPath, selectedListItem, hoveredListItem, originalBody, supportBigInt;
+let collapserElements, statusElement, jsonObject, copiedSelector, jsonSelector, jsonPath, selectedListItem, hoveredListItem, originalBody, supportBigInt, currentTheme;
 chrome.runtime.onMessage.addListener(message => {
 	if (message.copy) {
 		if (message.type == MENU_ID_COPY_PATH && jsonPath) {
@@ -919,6 +919,7 @@ async function processData(jsonInfo, options) {
 				} else {
 					jsonObject = JSON.parse(json);
 				}
+				injectPageScript(json);
 			} catch (error) {
 				// ignored
 			}
@@ -985,9 +986,9 @@ function displayUI(stylesheet, html, options) {
 	userStyleElement.appendChild(document.createTextNode(stylesheet));
 	document.head.appendChild(userStyleElement);
 	document.body.innerHTML = html;
-	collapserElements = document.querySelectorAll("#json .collapsible .collapsible");
+	collapserElements = document.querySelectorAll("#htmljson .collapsible .collapsible");
 	if (options.maxDepthLevelExpanded) {
-		let selectorsCollapsedElements = "#json .collapsible ";
+		let selectorsCollapsedElements = "#htmljson .collapsible ";
 		for (let indexLevel = 0; indexLevel < options.maxDepthLevelExpanded; indexLevel++) {
 			selectorsCollapsedElements += ".collapsible ";
 		}
@@ -1000,6 +1001,7 @@ function displayUI(stylesheet, html, options) {
 	document.body.addEventListener("contextmenu", onContextMenu, false);
 	document.body.addEventListener("click", onToggleCollapsible, false);
 	displayToolbox();
+	initTheme();
 }
 
 function displayToolbox(onlyViewSource) {
@@ -1022,6 +1024,14 @@ function displayToolbox(onlyViewSource) {
 		toolboxElement.appendChild(closeCollapsiblesElement);
 	}
 	document.body.appendChild(toolboxElement);
+	if (!onlyViewSource) {
+		const themeToggleElement = document.createElement("span");
+		themeToggleElement.className = "theme-toggle";
+		themeToggleElement.title = "Toggle theme";
+		themeToggleElement.innerText = currentTheme === "dark" ? "\u2600" : "\u263E";
+		themeToggleElement.addEventListener("click", onToggleTheme, false);
+		toolboxElement.appendChild(themeToggleElement);
+	}
 	toolboxElement.className = "toolbox";
 	viewSourceElement.title = TITLE_VIEW_SOURCE;
 	viewSourceElement.innerText = LABEL_VIEW_SOURCE;
@@ -1048,6 +1058,30 @@ function onOpenCollapsibles(event) {
 function onCloseCollapsibles(event) {
 	if (event.isTrusted) {
 		collapserElements.forEach(collapsed => collapsed.parentNode.classList.add(CLASS_COLLAPSED));
+	}
+}
+
+async function initTheme() {
+	const result = await sendMessage({ getTheme: true });
+	currentTheme = result || (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+	applyTheme(currentTheme);
+}
+
+function applyTheme(theme) {
+	document.body.classList.remove("vue-light", "vue-dark");
+	document.body.classList.add(theme === "dark" ? "vue-dark" : "vue-light");
+	currentTheme = theme;
+	const toggleBtn = document.querySelector(".theme-toggle");
+	if (toggleBtn) {
+		toggleBtn.innerText = theme === "dark" ? "\u2600" : "\u263E";
+	}
+}
+
+async function onToggleTheme(event) {
+	if (event.isTrusted) {
+		const newTheme = currentTheme === "dark" ? "light" : "dark";
+		applyTheme(newTheme);
+		await sendMessage({ setSetting: true, name: "theme", value: newTheme });
 	}
 }
 
@@ -1140,6 +1174,14 @@ function copyText(value) {
 		event.clipboardData.setData("text/plain", value);
 		event.preventDefault();
 	}
+}
+
+function injectPageScript(jsonText) {
+	const script = document.createElement("script");
+	script.setAttribute("data-json", jsonText);
+	script.src = chrome.runtime.getURL("js/page-inject.js");
+	(document.head || document.documentElement).appendChild(script);
+	script.onload = () => script.remove();
 }
 
 function sendMessage(message) {

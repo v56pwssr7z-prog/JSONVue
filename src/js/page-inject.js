@@ -1,0 +1,1 @@
+window.json = JSON.parse(document.currentScript.getAttribute("data-json"));
